@@ -152,6 +152,17 @@ figcaption{font-size:14.5px;color:var(--mute);margin:10px auto 0;max-width:980px
 .fg .ring1{fill:var(--soft);stroke:var(--line)}.fg .ring2{fill:var(--bg);stroke:var(--line)}.fg .ring3{fill:var(--pink)}
 .fg .zone{fill:var(--soft);opacity:.7}
 .ahp{fill:var(--mute)}.ahk{fill:var(--pink)}.ahb{fill:var(--blue)}
+.mtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0d2f52;border-radius:12px;padding:4px;margin-bottom:12px}
+.mtab{border:0;border-radius:9px;min-height:40px;background:none;color:#cfe3f4;font-weight:600;font-size:14px}
+.mtab.on{background:var(--pink);color:#fff}
+.mq{display:grid;grid-template-columns:1fr auto;gap:0 8px;background:#0f2f52;color:#fff;padding:9px 10px;border-radius:10px;margin:10px 0 4px}
+.mq .n{grid-column:1/-1;font-size:12px;color:var(--sky)}.mq .mt{font-size:14.5px;font-weight:600}.mq .cnt{font-size:12px;color:#9fc3df;align-self:end}
+.mqt{font-size:11.5px;font-weight:700;color:var(--sky);white-space:nowrap}.nl.on .mqt{color:var(--sea)}
+.b.M{background:var(--sea);color:#fff}:root[data-theme=dark] .b.M{background:#1f4a74}
+@media(prefers-color-scheme:dark){.b.M{background:#1f4a74}}
+.mcard{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:16px 0;background:var(--card)}
+.mcard header{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mcard h3{margin:0;flex:1;min-width:200px}
+.mcard ol{margin:.4em 0 0;padding-left:1.3em}.mcard li{margin:4px 0}.mcard li.dn a{color:var(--mute)}
 .cmp td:first-child{font-weight:600;width:16%}
 @media(max-width:600px){.fgw{overflow-x:auto;padding:12px}.fg{min-width:600px}}
 @media(max-width:600px){table{display:block;overflow-x:auto}}
@@ -165,6 +176,7 @@ figcaption{font-size:14.5px;color:var(--mute);margin:10px auto 0;max-width:980px
  <div class="brand"><b>Principles of Marketing</b><br>Final Guide</div>
  <p class="sub">GFB2043 / GEB2043 · UTP · Sept 2026 semester</p>
  <input class="search" id="search" type="search" placeholder="Search lessons…" aria-label="Search lessons">
+ <div class="mtabs" role="tablist" aria-label="Guide mode"><button class="mtab" role="tab" data-mode="full">Full guide</button><button class="mtab" role="tab" data-mode="mock">Mock final only</button></div>
  <div id="navbody"></div>
 </nav>
 <main id="main"><h1>Loading…</h1></main>
@@ -1316,12 +1328,42 @@ const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("
 
 const PREP = [["home","Home"],["priority","Priority map"],["p-mock","Mock final (from hints)"],["formula","How to answer"],["formulas","Figures to draw"],["cheat","Master cheat sheet"],["traps","Dangerous confusions"],["calcs","Application drills"],["quiz","Practice quiz"]];
 const PP = [["themes","Repeating questions"],...PAPERS.filter(p=>!p.mock).map(p => [p.id, p.title.replace(" paper","")])];
-const order = [...PREP.map(x=>x[0]), ...PP.map(x=>x[0]), ...LESSONS.map(l=>l.id)];
+const fullOrder = [...PREP.map(x=>x[0]), ...PP.map(x=>x[0]), ...LESSONS.map(l=>l.id)];
+const MOCK = [
+ {q:"Q1", t:"Marketing & the marketing process", parts:"1a summarise marketing (4) · 1b Figure 1.6 (16)", wk:"Week 1", ids:[["c1-what","1a"],["c1-crm","1b · steps 4–5"],["c1-model","1b"]]},
+ {q:"Q2", t:"Strategy, marketing mix & consumerism", parts:"2a draw Figure 2.4 · 2b relationship · 2c consumerism", wk:"Weeks 2, 12", ids:[["c2-mix","2a · 2b"],["c12-consumerism","2c"]]},
+ {q:"Q3", t:"Marketing research & consumer behaviour", parts:"3a research process + MAGGI · 3b factors of buying behaviour", wk:"Weeks 4, 5", ids:[["c4-insights","3a · background"],["c4-research","3a"],["c4-data","3a · step 2 detail"],["c5-factors","3b"]]},
+ {q:"Q4", t:"Customer value-driven strategy (AI movie)", parts:"Segmentation, targeting, differentiation, positioning", wk:"Week 6", ids:[["c6-stp","4"],["c6-seg","4 · segmentation"],["c6-target","4 · targeting"],["c6-position","4 · positioning"],["c6-ai","4 · the AI movie"]]},
+ {q:"Q5", t:"Product classes & the product life cycle", parts:"5a Table 8.1 · 5b PLC + Table 9.2", wk:"Weeks 7, 8", ids:[["c7-classes","5a"],["c8-plc","5b"],["c8-plcstrat","5b"]]},
+ {q:"Q6", t:"Add-ons from Hint 1 (just in case)", parts:"5c sustainable principles · three levels of product · service characteristics", wk:"Weeks 7, 12", ids:[["c12-principles","5c"],["c7-levels","add-on"],["c7-services","add-on"]]}
+];
+const MOCKIDS = MOCK.flatMap(g=>g.ids.map(x=>x[0]));
+const mockTag = id => MOCK.filter(g=>g.ids.some(x=>x[0]===id)).map(g=>{const x=g.ids.find(y=>y[0]===id);return g.q+' · '+x[1];});
+const mockOrder = ["mock", ...MOCKIDS, "p-mock"];
+let mode = "full";
+try { mode = localStorage.getItem("pomg-mode") || "full"; } catch(e) {}
+const setMode = m => { mode = m; try { localStorage.setItem("pomg-mode", m); } catch(e) {} };
+const ord = () => mode==="mock" ? mockOrder : fullOrder;
 
 function navHTML(filter){
   const f = (filter||"").toLowerCase().trim();
   const cur = location.hash.slice(1) || "home";
   const link = (id, t, extra) => '<a class="nl'+(id===cur?' on':'')+'" href="#'+id+'"><span class="t">'+esc(t)+'</span>'+(extra||'')+'</a>';
+  document.querySelectorAll(".mtab").forEach(b=>{ const on = b.dataset.mode===mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on?"true":"false"); });
+  if(mode==="mock"){
+    const ck = id => '<span class="ck'+(done.has(id)?' y':'')+'" aria-label="'+(done.has(id)?'done':'not done')+'"></span>';
+    let m = '';
+    if(!f) m += '<div class="grp">Mock final study</div>' + link("mock","Overview & checklist") + link("p-mock","Sit the mock final") + link("formulas","Figures to draw");
+    MOCK.forEach(g => {
+      const ls = g.ids.filter(x => { const l = LESSONS.find(y=>y.id===x[0]); return !f || (l.title+' '+g.t).toLowerCase().includes(f) || l.html.toLowerCase().includes(f); });
+      if(!ls.length) return;
+      const n = g.ids.filter(x=>done.has(x[0])).length;
+      m += '<div class="mq"><span class="n">'+g.q+' · '+esc(g.wk)+'</span><span class="mt">'+esc(g.t)+'</span><span class="cnt">'+n+'/'+g.ids.length+'</span></div>';
+      m += ls.map(x => { const l = LESSONS.find(y=>y.id===x[0]); return link(l.id, l.title, '<span class="mqt">'+esc(x[1].split(' · ')[0])+'</span>'+ck(l.id)); }).join("");
+    });
+    if(f && !m) m = '<p class="sub">No mock lesson matches.</p>';
+    $("#navbody").innerHTML = m; return;
+  }
   let h = "";
   if(!f){
     h += '<div class="grp">Exam prep</div>' + PREP.map(x=>link(x[0],x[1])).join("");
@@ -1341,8 +1383,9 @@ function navHTML(filter){
 }
 
 function pn(id){
+  let order = ord(); if(order.indexOf(id)<0) order = fullOrder;
   const i = order.indexOf(id);
-  const name = k => { const l = LESSONS.find(x=>x.id===k); if(l) return l.title; const a=[...PREP,...PP].find(x=>x[0]===k); return a?a[1]:k; };
+  const name = k => { const l = LESSONS.find(x=>x.id===k); if(l) return l.title; if(k==="mock") return "Mock study overview"; const a=[...PREP,...PP].find(x=>x[0]===k); return a?a[1]:k; };
   return '<div class="pn">'+(i>0?'<a class="btn" href="#'+order[i-1]+'">← '+esc(name(order[i-1]))+'</a>':'<span></span>')+(i<order.length-1?'<a class="btn" href="#'+order[i+1]+'">'+esc(name(order[i+1]))+' →</a>':'')+'</div>';
 }
 
@@ -1354,7 +1397,7 @@ function home(){
   let h = '<section class="hero"><div class="ring" role="img" aria-label="'+pct+'% of lessons done"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#1f4a74" stroke-width="14"/><circle cx="80" cy="80" r="70" fill="none" stroke="#ff5c8a" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"/></svg><div class="v"><b>'+pct+'%</b><span>'+d+' / '+tot+' lessons</span></div></div>';
   h += '<div><h1>Ready for the POM final</h1><p>Twelve weeks of Principles of Marketing slides, a mock final built from your lecturer\'s hints, and model answers for four past finals. Tick lessons off as you go; your progress stays in this browser.</p>';
   h += '<div class="stats"><div><b>'+coreD+'/'+core.length+'</b><span>core lessons done</span></div><div><b>'+PAPERS.length+'</b><span>papers answered</span></div><div><b>'+DRILLS.length+'</b><span>application drills</span></div><div><b>'+QUIZ.length+'</b><span>quiz questions</span></div></div>';
-  h += '<div class="btns"><a class="btn p" href="#p-mock">Mock final</a>'+(next?'<a class="btn w" href="#'+next.id+'">Continue: '+esc(next.title)+'</a>':'')+'<a class="btn w" href="#priority">Priority map</a></div></div></section>';
+  h += '<div class="btns"><a class="btn p" href="#mock" data-go-mock="1">Mock final study</a><a class="btn w" href="#p-mock">Mock final</a>'+(next?'<a class="btn w" href="#'+next.id+'">Continue: '+esc(next.title)+'</a>':'')+'<a class="btn w" href="#priority">Priority map</a></div></div></section>';
   h += '<h2>The mock final at a glance</h2><table><tr><th>Q</th><th>Topic</th><th>Week</th><th>Study</th></tr><tr><td>1a · 1b</td><td>Summarise marketing · expanded marketing process (Figure 1.6)</td><td>1</td><td><a href="#c1-what">What marketing is</a> · <a href="#c1-model">Figure 1.6</a></td></tr><tr><td>2a · 2b</td><td>Draw Figure 2.4 · relationship between strategy and mix</td><td>2</td><td><a href="#c2-mix">Figure 2.4</a></td></tr><tr><td>2c</td><td>Consumerism and its influence on a company</td><td>12</td><td><a href="#c12-consumerism">Consumerism</a></td></tr><tr><td>3a · 3b</td><td>Research process with MAGGI · factors of consumer behaviour</td><td>4 · 5</td><td><a href="#c4-research">Research</a> · <a href="#c5-factors">Factors</a></td></tr><tr><td>4</td><td>AI-generated movie: customer value-driven strategy (STP)</td><td>6</td><td><a href="#c6-ai">AI movie</a></td></tr><tr><td>5a · 5b</td><td>Compare 4 consumer product types · whole PLC + strategies</td><td>7 · 8</td><td><a href="#c7-classes">Table 8.1</a> · <a href="#c8-plcstrat">Table 9.2</a></td></tr><tr><td>add-ons</td><td>5c sustainable principles · three levels of product · four service characteristics</td><td>12 · 7</td><td><a href="#c12-principles">Principles</a> · <a href="#c7-levels">Levels</a> · <a href="#c7-services">Services</a></td></tr></table>';
   h += '<h2>Weeks</h2><div class="chcards">' + CHAPTERS.map(c => { const ls=LESSONS.filter(l=>l.ch===c.n), k=ls.filter(l=>done.has(l.id)).length; return '<div class="chc"><span class="n">Week '+c.n+' · '+esc(c.lec)+'</span><h3>'+esc(c.title)+'</h3><div>'+bd(c.badge)+'</div><span class="note">'+k+' of '+ls.length+' lessons</span><div class="bar"><i style="width:'+(k/ls.length*100)+'%"></i></div><a class="btn" href="#'+ls[0].id+'" style="margin-top:8px">Study</a></div>'; }).join("") + '</div>';
   h += '<h2>How to use this in the last week</h2><ol><li>Read the <a href="#priority">priority map</a>.</li><li>Work through every <b>Core</b> lesson (they follow the mock questions), then <b>High</b>.</li><li>Practise the <a href="#formulas">figures to draw</a> from memory.</li><li>Sit the <a href="#p-mock">mock final</a> with the 3-hour timer, then compare with the model answers.</li><li>Write out the Sept 2025 and Jan 2026 papers, then finish with the <a href="#cheat">cheat sheet</a>, <a href="#traps">confusions</a> and a quiz.</li></ol>';
@@ -1362,10 +1405,26 @@ function home(){
   return h;
 }
 
+function mockPage(){
+  const tot = MOCKIDS.length, d = MOCKIDS.filter(i=>done.has(i)).length, pct = Math.round(d/tot*100);
+  const C = 2*Math.PI*70, off = C*(1-d/tot);
+  const next = MOCKIDS.find(i=>!done.has(i));
+  let h = '<section class="hero"><div class="ring" role="img" aria-label="'+pct+'% of mock lessons done"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#1f4a74" stroke-width="14"/><circle cx="80" cy="80" r="70" fill="none" stroke="#ff5c8a" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"/></svg><div class="v"><b>'+pct+'%</b><span>'+d+' / '+tot+' mock lessons</span></div></div>';
+  h += '<div><h1>Mock final study</h1><p>Only the lessons the mock final needs, in question order. The sidebar and the next/previous buttons now walk you through Q1 to Q6. Switch back to "Full guide" in the sidebar for everything else.</p>';
+  h += '<div class="btns">'+(next?'<a class="btn p" href="#'+next+'">'+(d?'Continue':'Start')+': '+esc(LESSONS.find(l=>l.id===next).title)+'</a>':'<a class="btn p" href="#p-mock">All done — sit the mock</a>')+'<a class="btn w" href="#p-mock">Sit the mock final</a><a class="btn w" href="#formulas">Figures to draw</a></div></div></section>';
+  MOCK.forEach(g => {
+    const n = g.ids.filter(x=>done.has(x[0])).length;
+    h += '<section class="mcard"><header><span class="b C">'+g.q+'</span><h3>'+esc(g.t)+'</h3><span class="note">'+esc(g.wk)+' · '+n+'/'+g.ids.length+' done</span></header><p class="note">'+esc(g.parts)+'</p><ol>'+g.ids.map(x=>{const l=LESSONS.find(y=>y.id===x[0]);return '<li class="'+(done.has(l.id)?'dn':'')+'"><a href="#'+l.id+'">'+esc(l.title)+'</a> <span class="note">— '+esc(x[1])+'</span>'+(done.has(l.id)?' <span class="note">✓</span>':'')+'</li>';}).join('')+'</ol></section>';
+  });
+  h += '<div class="key">Suggested order: work through each lesson, practise the figure on paper (Figures 1.6, 2.4, 4.2, 5.2, 7.1, Table 8.1, the PLC curve), then sit the mock with the 3-hour timer and compare with the model answers.</div>';
+  return h + pn("mock");
+}
+
 function lesson(l){
   const c = CHAPTERS.find(x=>x.n===l.ch);
   const isD = done.has(l.id);
-  return '<p class="crumb">Week '+c.n+' · '+esc(c.title)+' · '+esc(c.lec)+'</p><h1>'+esc(l.title)+'</h1><div class="banner">'+bd(l.badge)+'<span class="note">'+(l.badge==="C"?"In the hints / mock final — learn thoroughly.":l.badge==="H"?"Asked in past papers or marked FE — understand it well.":"Lower priority — skim.")+'</span></div>'+l.html+'<div class="done"><button class="btn '+(isD?'':'p')+'" id="tick" data-id="'+l.id+'">'+(isD?'✓ Done — mark as not done':'Mark lesson as done')+'</button><a class="btn" href="#quiz" data-ch="'+l.ch+'" id="qch">Quiz this week</a></div>'+pn(l.id);
+  const mt = mockTag(l.id);
+  return '<p class="crumb">Week '+c.n+' · '+esc(c.title)+' · '+esc(c.lec)+'</p><h1>'+esc(l.title)+'</h1><div class="banner">'+bd(l.badge)+(mt.length?mt.map(x=>'<span class="b M">Mock '+esc(x)+'</span>').join(''):'')+'<span class="note">'+(l.badge==="C"?"In the hints / mock final — learn thoroughly.":l.badge==="H"?"Asked in past papers or marked FE — understand it well.":"Lower priority — skim.")+'</span></div>'+l.html+'<div class="done"><button class="btn '+(isD?'':'p')+'" id="tick" data-id="'+l.id+'">'+(isD?'✓ Done — mark as not done':'Mark lesson as done')+'</button><a class="btn" href="#quiz" data-ch="'+l.ch+'" id="qch">Quiz this week</a></div>'+pn(l.id);
 }
 
 function paper(p){
@@ -1416,6 +1475,7 @@ function render(){
   let h;
   const l = LESSONS.find(x=>x.id===id), p = PAPERS.find(x=>x.id===id);
   if(id==="home") h = home();
+  else if(id==="mock"){ if(mode!=="mock") setMode("mock"); h = mockPage(); }
   else if(l) h = lesson(l);
   else if(p) h = paper(p);
   else if(id==="quiz") h = quizPage();
@@ -1432,6 +1492,7 @@ document.addEventListener("click", e => {
   const t = e.target.closest("button, a");
   if(!t) return;
   if(t.classList.contains("chh")){ const n=+t.dataset.ch; openCh.has(n)?openCh.delete(n):openCh.add(n); navHTML($("#search").value); return; }
+  if(t.dataset.goMock){ setMode("mock"); }
   if(t.id==="tick"){ const id=t.dataset.id; if(done.has(id)){done.delete(id);toast("Marked as not done");} else {done.add(id);toast("Lesson done");} save(); render(); return; }
   if(t.id==="qch"){ Z.ch = t.dataset.ch; return; }
   if(t.id==="tstart"){ TM.end=Date.now()+3*3600*1000; clearInterval(TM.h); TM.h=setInterval(tick,1000); tick(); render(); toast('Timer started — good luck'); return; }
@@ -1442,6 +1503,7 @@ document.addEventListener("click", e => {
   if(t.classList.contains("opt")){ zPick(t); return; }
   if(t.id==="znext"){ Z.i++; zRender(); return; }
   if(t.id==="menu"){ $("#side").classList.toggle("open"); return; }
+  if(t.classList.contains("mtab")){ setMode(t.dataset.mode); $("#search").value=""; if(mode==="mock"){ const cur=location.hash.slice(1); if(!mockOrder.includes(cur)) location.hash="mock"; else navHTML(""); } else navHTML(""); return; }
 });
 document.addEventListener("keydown", e => { if(e.key==="Escape") $("#side").classList.remove("open"); });
 $("#search").addEventListener("input", e => navHTML(e.target.value));
